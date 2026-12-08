@@ -35,6 +35,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include <math.h>
+#include "mpu6050.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -125,27 +127,90 @@ int main(void)
     // 记录初始读数
     uint32_t prevL = __HAL_TIM_GET_COUNTER(&htim2);
     uint16_t prevR = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
+
+    uint8_t who = 0;
+    HAL_StatusTypeDef status = MPU6050_ReadWhoAmI(&who);
+
+    char msg[48];
+    int len = snprintf(msg, sizeof(msg), "I2C status=%d WHO_AM_I=0x%02X\r\n", (int)status, (unsigned int)who);
+    if (len > 0 && len < (int)sizeof(msg))
+    {
+        HAL_UART_Transmit(&huart1, (uint8_t *)msg, (uint16_t)len, 100);
+    }
+
+    HAL_StatusTypeDef imuReady = HAL_ERROR;
+    if (status == HAL_OK && who == 0x70)
+    {
+        imuReady = IMU_Wake();
+        HAL_Delay(100);
+    }
+
+    int32_t gy_sum = 0;
+    int gy_count = 0;
+    int gyro_y_bias = 0;
+
+    if (imuReady == HAL_OK)
+    {
+        uint8_t gyro_cfg = 0;
+        HAL_StatusTypeDef cfg_status = HAL_I2C_Mem_Read(&hi2c1, 0x68U << 1, 0x1BU, I2C_MEMADD_SIZE_8BIT, &gyro_cfg, 1, 100);
+
+        int cfg_len = snprintf(msg, sizeof(msg), "GYRO status=%d CFG=0x%02X\r\n", (int)cfg_status, (unsigned int)gyro_cfg);
+        if (cfg_len > 0 && cfg_len < (int)sizeof(msg))
+            HAL_UART_Transmit(&huart1, (uint8_t *)msg, (uint16_t)cfg_len, 100);
+
+        IMU_Raw sample;
+        for (int i = 0; i < 120 && gy_count < 100; ++i)
+        {
+            if (IMU_ReadRaw(&sample) == HAL_OK)
+            {
+                gy_sum += sample.gy;
+                ++gy_count;
+            }
+            HAL_Delay(10);
+        }
+
+        if (gy_count == 100)
+            gyro_y_bias = (int)(gy_sum / gy_count);
+
+        int len = snprintf(msg, sizeof(msg), "Gy bias=%d, samples=%d\r\n", gyro_y_bias, gy_count);
+        if (len > 0 && len < (int)sizeof(msg))
+            HAL_UART_Transmit(&huart1, (uint8_t *)msg, (uint16_t)len, 100);
+    }
+
     /* USER CODE END 2 */
 
     /* Infinite loop */
     /* USER CODE BEGIN WHILE */
     while (1)
     {
-        /* USER CODE END WHILE */
+        IMU_Raw raw;
+        char line[96];
+        int n;
 
-        /* USER CODE BEGIN 3 */
-        char msg[40];
-        uint32_t left = __HAL_TIM_GET_COUNTER(&htim2);
-        uint32_t right = __HAL_TIM_GET_COUNTER(&htim3);
-        int len = snprintf(msg, sizeof(msg), "L=%lu R=%lu\r\n", (unsigned long)left, (unsigned long)right);
-        if (len > 0 && len < (int)sizeof(msg))
+        if (imuReady == HAL_OK && IMU_ReadRaw(&raw) == HAL_OK)
         {
-            HAL_UART_Transmit(&huart1, (uint8_t *)msg, (uint16_t)len, 100);
+            float pitch_acc = atan2f(-(float)raw.ax, (float)raw.az) * 57.29578f;
+            int gy_corrected = (int)raw.gy - gyro_y_bias;
+            float pitch_rate_dps = (float)gy_corrected / 131.0f;
+            int rate_x10 = (int)(pitch_rate_dps * 10.0f);
+            n = snprintf(line, sizeof(line), "Pitch=%d deg, Rate_x10=%d\r\n", (int)pitch_acc, rate_x10);
         }
-        HAL_Delay(200);
+        else
+        {
+            n = snprintf(line, sizeof(line), "IMU read failed\r\n");
+        }
+
+        if (n > 0 && n < (int)sizeof(line))
+        {
+            HAL_UART_Transmit(&huart1, (uint8_t *)line, (uint16_t)n, 100);
+        }
+        HAL_Delay(100);
     }
-    /* USER CODE END 3 */
+    /* USER CODE END WHILE */
+
+    /* USER CODE BEGIN 3 */
 }
+/* USER CODE END 3 */
 
 /**
   * @brief System Clock Configuration
