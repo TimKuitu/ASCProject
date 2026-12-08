@@ -1,0 +1,26 @@
+# ---- 压缩包 ----
+# 项目信息 下的 .7z 是已解压内容的重复打包，不入库
+*.7z
+*.7z.*
+*.rar
+*.zip
+
+# ---- 系统与编辑器 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*~
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---- 本机工具缓存 ----
+.klaus/
+
+# ---- 构建产物（FireWarm/.gitignore 已覆盖子目录，这里兜底）----
+build/
+build-*/

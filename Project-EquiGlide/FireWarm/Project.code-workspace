@@ -1,0 +1,41 @@
+{
+    // =====================================================================
+    //  ★ 建议用 VS Code 打开本文件（而不是直接打开文件夹）★
+    //
+    //  ★ 文件名里的 Project 是 Project Templates 占位符：
+    //    用「Project: Create Project From Template」从模板建工程时会自动替换为工程名。
+    //    手工复制本文件时，将文件名改为 <你的工程名>.code-workspace 即可。
+    //
+    //  打开方式（任选）：
+    //    · 资源管理器里双击本文件；或 VS Code：文件 → 从文件打开工作区…
+    //    · 命令行：code "<工程目录>\<工程名>.code-workspace"
+    //
+    //  说明：编译/调试设置仍在 .vscode\settings.json 与 .vscode\launch.json
+    //  中维护，本文件只放工作区级的排除项与推荐扩展，避免配置重复冲突。
+    // =====================================================================
+    "folders": [
+        {
+            "path": "."
+        }
+    ],
+    "settings": {
+        "search.exclude": {
+            "build": true,
+            ".cache": true,
+            "mx.scratch": true
+        },
+        "files.watcherExclude": {
+            "**/build/**": true,
+            "**/.cache/**": true
+        }
+    },
+    "extensions": {
+        "recommendations": [
+            "ms-vscode.cpptools",
+            "ms-vscode.cmake-tools",
+            "marus25.cortex-debug",
+            "stmicroelectronics.stm32cube-ide-clangd",
+            "llvm-vs-code-extensions.vscode-clangd"
+        ]
+    }
+}

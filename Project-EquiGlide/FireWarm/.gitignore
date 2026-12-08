@@ -1,0 +1,69 @@
+# =====================================================================
+#  STM32 + CMake 工程 .gitignore
+# ---------------------------------------------------------------------
+#  保留：源码、CMake 构建定义、.vscode 任务/调试配置、.clangd
+#  忽略：本机编译产物、CMake 缓存、CubeMX 本地状态、编辑器私有文件
+# =====================================================================
+
+# ---- 构建目录 ----
+build/
+build-*/
+out/
+Debug/
+Release/
+
+# ---- 编译产物与固件 ----
+*.o
+*.obj
+*.d
+*.elf
+*.axf
+*.bin
+*.hex
+*.srec
+*.map
+*.lst
+*.lss
+*.su
+*.cyclo
+*.a
+*.lib
+*.crf
+*.dep
+*.exe
+compile_commands.json
+
+# ---- CMake 本机缓存（CMakePresets.json 是工程定义，保留）----
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CMakeUserPresets.json
+Testing/
+CTestTestfile.cmake
+
+# ---- STM32CubeMX / CubeIDE 本地状态 ----
+.mxproject
+mx.scratch
+.settings/
+.cproject
+.project
+.cache/
+
+# ---- EIDE 本机缓存（.eide/eide.yml 是工程定义，保留）----
+.eide.usr.ctx.json
+.eide/log/
+
+# ---- Keil uVision 私有文件 ----
+*.uvopt
+*.uvoptx
+*.uvguix.*
+
+# ---- 编辑器 / 系统临时文件 ----
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*~
+*.bak
+*.bak-*
+*.old
