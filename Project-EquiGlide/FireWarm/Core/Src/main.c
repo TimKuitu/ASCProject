@@ -35,6 +35,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include "motor_test.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -85,7 +86,6 @@ int main(void)
     HAL_Init();
 
     /* USER CODE BEGIN Init */
-
     /* USER CODE END Init */
 
     /* Configure the system clock */
@@ -129,20 +129,7 @@ int main(void)
     // 初始化时间点
     uint32_t prevMs = HAL_GetTick();
 
-    // 初始化PWM：左
-    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_RESET);  // STBY：禁用
-    __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_3, 0);        // PB8：左轮 PWM
-    if (HAL_TIM_PWM_Start(&htim4, TIM_CHANNEL_3) != HAL_OK)
-    {
-        Error_Handler();
-    }
-
-    // 初始化PWM：右
-    __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_4, 0);
-    if (HAL_TIM_PWM_Start(&htim4, TIM_CHANNEL_4) != HAL_OK)
-    {
-        Error_Handler();
-    }
+    MotorTest_Init();
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -174,30 +161,8 @@ int main(void)
         {
             HAL_UART_Transmit(&huart1, (uint8_t *)msg, (uint16_t)len, 100);
         }
-        uint8_t cmd;
-        if (HAL_UART_Receive(&huart1, &cmd, 1, 10) == HAL_OK && (cmd == 't' || cmd == 'r'))
-        {
-            uint32_t channel = (cmd == 't') ? TIM_CHANNEL_3 : TIM_CHANNEL_4;
-            uint16_t in1 = (cmd == 't') ? GPIO_PIN_4 : GPIO_PIN_6;
-            uint16_t in2 = (cmd == 't') ? GPIO_PIN_5 : GPIO_PIN_7;
 
-            if (cmd == 't')
-            {
-                HAL_GPIO_WritePin(GPIOA, in1, GPIO_PIN_SET);
-                HAL_GPIO_WritePin(GPIOA, in2, GPIO_PIN_RESET);
-            }
-            else
-            {
-                HAL_GPIO_WritePin(GPIOA, in1, GPIO_PIN_RESET);
-                HAL_GPIO_WritePin(GPIOA, in2, GPIO_PIN_SET);
-            }
-
-            __HAL_TIM_SET_COMPARE(&htim4, channel, (__HAL_TIM_GET_AUTORELOAD(&htim4) + 1U) * 15U / 100U);
-            HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);
-            HAL_Delay(400);
-            HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_RESET);
-            __HAL_TIM_SET_COMPARE(&htim4, channel, 0);
-        }
+        MotorTest_Poll();
     }
     /* USER CODE END 3 */
 }
