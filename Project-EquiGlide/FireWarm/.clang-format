@@ -26,7 +26,7 @@ SpacesInLineCommentPrefix:
   Maximum: -1
 AlignTrailingComments: true
 SpacesBeforeTrailingComments: 2
-ReflowComments: false
+ReflowComments: true
 
 # 保护 CubeMX 头文件顺序与 USER CODE 区块
 SortIncludes: false
