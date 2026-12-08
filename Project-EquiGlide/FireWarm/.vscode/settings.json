@@ -2,7 +2,7 @@
     "editor.tabSize": 4,
     "editor.insertSpaces": true,
     "editor.detectIndentation": false,
-    "cmake.cmakePath": "cmake",
+    "cmake.cmakePath": "cube-cmake",
     "cmake.generator": "Ninja",
     "cmake.preferredGenerators": [
         "Ninja"
@@ -14,5 +14,8 @@
         "--query-driver=C:/Dev/STM32CubeCLT/GNU-tools-for-STM32/bin/arm-none-eabi-gcc*",
         "--query-driver=C:/Dev/STM32CubeCLT/GNU-tools-for-STM32/bin/arm-none-eabi-g++*",
         "--query-driver=${env:CUBE_BUNDLE_PATH}/gnu-tools-for-stm32/*/bin/arm-none-eabi-*"
+    ],
+    "cmake.configureArgs": [
+        "-DCMAKE_COMMAND=cube-cmake"
     ]
 }
