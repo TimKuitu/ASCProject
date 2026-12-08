@@ -20,24 +20,17 @@ void HAL_UART_MspInit(UART_HandleTypeDef *h)
     __HAL_RCC_USART1_CLK_ENABLE(); __HAL_RCC_GPIOA_CLK_ENABLE();
     io.Pin = CH340_TX_Pin | CH340_RX_Pin; io.Alternate = GPIO_AF7_USART1;
     HAL_GPIO_Init(GPIOA,&io);
-    /* 串口自测用中断接收：优先级低于编码器/ADC，避免打断控制环。 */
-    HAL_NVIC_SetPriority(USART1_IRQn, 7, 0);
-    HAL_NVIC_EnableIRQ(USART1_IRQn);
   } else if (h->Instance == USART2) {
     __HAL_RCC_USART2_CLK_ENABLE(); __HAL_RCC_GPIOA_CLK_ENABLE();
     io.Pin = BT_TX_Pin | BT_RX_Pin; io.Alternate = GPIO_AF7_USART2;
     HAL_GPIO_Init(GPIOA,&io);
-    HAL_NVIC_SetPriority(USART2_IRQn, 8, 0);
-    HAL_NVIC_EnableIRQ(USART2_IRQn);
   }
 }
 void HAL_UART_MspDeInit(UART_HandleTypeDef *h)
 {
   if (h->Instance == USART1) {
     __HAL_RCC_USART1_CLK_DISABLE(); HAL_GPIO_DeInit(GPIOA, CH340_TX_Pin | CH340_RX_Pin);
-    HAL_NVIC_DisableIRQ(USART1_IRQn);
   } else if (h->Instance == USART2) {
     __HAL_RCC_USART2_CLK_DISABLE(); HAL_GPIO_DeInit(GPIOA, BT_TX_Pin | BT_RX_Pin);
-    HAL_NVIC_DisableIRQ(USART2_IRQn);
   }
 }

@@ -25,7 +25,6 @@
 #include "i2c.h"
 #include "spi.h"
 #include "usart.h"
-#include "uart_test.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -103,7 +102,6 @@ int main(void) {
     MX_USART1_UART_Init();
     MX_USART2_UART_Init();
     /* USER CODE BEGIN 2 */
-    UartTest_Init();
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -112,7 +110,6 @@ int main(void) {
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-        UartTest_Poll();
     }
     /* USER CODE END 3 */
 }

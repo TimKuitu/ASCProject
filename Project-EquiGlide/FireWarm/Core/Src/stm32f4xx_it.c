@@ -23,7 +23,6 @@
 #include "adc.h"
 #include "tim.h"
 #include "usart.h"
-#include "uart_test.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 /* USER CODE END Includes */
@@ -213,15 +212,5 @@ void TIM1_UP_TIM10_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
-/* USART1 = CH340 调试口，USART2 = 蓝牙。寄存器级收字节，不碰 HAL 锁。 */
-void USART1_IRQHandler(void)
-{
-  UartTest_IRQHandler(&huart1);
-}
-
-void USART2_IRQHandler(void)
-{
-  UartTest_IRQHandler(&huart2);
-}
 
 /* USER CODE END 1 */
