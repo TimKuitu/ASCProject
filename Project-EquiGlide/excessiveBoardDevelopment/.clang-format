@@ -1,22 +1,43 @@
-# 近似 CLion 默认 C/C++ 风格（已针对 STM32CubeMX HAL 工程调整）
+# 标准嵌入式 C / STM32 HAL 风格
 BasedOnStyle: LLVM
 Standard: Auto
 
+# 关闭行宽限制，防止 HAL 库长函数名被强行折行
 ColumnLimit: 0
 
+# 基础缩进（4 空格）
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
 ContinuationIndentWidth: 8
 AccessModifierOffset: -4
 
+# 大括号风格：Allman（与 CubeMX/HAL 统一）
+# 如果喜欢紧凑风格，把下面这行改为 Attach 即可
+BreakBeforeBraces: Allman
+
+# 指针靠右（uint8_t *p），符合标准 C 和 HAL 库习惯
+PointerAlignment: Right
+DerivePointerAlignment: false
+
+# 注释格式化（// 后自动加空格 + 行尾注释对齐）
+SpacesInLineCommentPrefix:
+  Minimum: 1
+  Maximum: -1
+AlignTrailingComments: true
+SpacesBeforeTrailingComments: 2
+ReflowComments: false
+
+# 保护 CubeMX 头文件顺序与 USER CODE 区块
+SortIncludes: false
+IncludeBlocks: Preserve
+
+# 对齐与单行控制
 AlignAfterOpenBracket: Align
 AlignConsecutiveAssignments: false
 AlignConsecutiveDeclarations: false
 AlignEscapedNewlines: Left
 AlignOperands: true
-AlignTrailingComments: true
-
 AllowAllArgumentsOnNextLine: true
 AllowAllParametersOfDeclarationOnNextLine: true
 AllowShortBlocksOnASingleLine: Never
@@ -25,57 +46,32 @@ AllowShortFunctionsOnASingleLine: None
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: true
 
+# 换行与空行
 AlwaysBreakAfterReturnType: None
 AlwaysBreakBeforeMultilineStrings: false
 AlwaysBreakTemplateDeclarations: Yes
-
 BinPackArguments: true
 BinPackParameters: true
-
-BreakBeforeBraces: Custom
-BraceWrapping:
-  AfterCaseLabel: false
-  AfterClass: true
-  AfterControlStatement: Never
-  AfterEnum: true
-  AfterFunction: false
-  AfterNamespace: true
-  AfterObjCDeclaration: true
-  AfterStruct: true
-  AfterUnion: true
-  BeforeCatch: false
-  BeforeElse: false
-  IndentBraces: false
-  SplitEmptyFunction: false
-  SplitEmptyRecord: false
-  SplitEmptyNamespace: false
-
 BreakConstructorInitializers: BeforeComma
 BreakInheritanceList: BeforeComma
 BreakStringLiterals: true
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
 
+# 其他细节
 Cpp11BracedListStyle: true
-DerivePointerAlignment: false
 FixNamespaceComments: true
-IncludeBlocks: Preserve
 IndentCaseLabels: false
 IndentPPDirectives: None
 IndentWrappedFunctionNames: false
-KeepEmptyLinesAtTheStartOfBlocks: false
-MaxEmptyLinesToKeep: 1
 NamespaceIndentation: None
-PointerAlignment: Left
-ReflowComments: false
-SortIncludes: false
 SortUsingDeclarations: true
-
 SpaceAfterCStyleCast: false
 SpaceAfterTemplateKeyword: false
 SpaceBeforeAssignmentOperators: true
 SpaceBeforeCpp11BracedList: false
 SpaceBeforeParens: ControlStatements
 SpaceInEmptyParentheses: false
-SpacesBeforeTrailingComments: 2
 SpacesInAngles: false
 SpacesInContainerLiterals: false
 SpacesInCStyleCastParentheses: false
