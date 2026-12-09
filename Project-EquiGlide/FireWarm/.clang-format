@@ -36,6 +36,8 @@ IncludeBlocks: Preserve
 AlignAfterOpenBracket: Align
 AlignConsecutiveAssignments: false
 AlignConsecutiveDeclarations: false
+# #define 宏名成列对齐，取值起点再成一列
+AlignConsecutiveMacros: Consecutive
 AlignEscapedNewlines: Left
 AlignOperands: true
 AllowAllArgumentsOnNextLine: true
