@@ -20,6 +20,9 @@ void HAL_UART_MspInit(UART_HandleTypeDef *h)
     __HAL_RCC_USART1_CLK_ENABLE(); __HAL_RCC_GPIOA_CLK_ENABLE();
     io.Pin = CH340_TX_Pin | CH340_RX_Pin; io.Alternate = GPIO_AF7_USART1;
     HAL_GPIO_Init(GPIOA,&io);
+    /* 接收用中断 + 环形缓冲；优先级低于控制相关中断。 */
+    HAL_NVIC_SetPriority(USART1_IRQn, 7, 0);
+    HAL_NVIC_EnableIRQ(USART1_IRQn);
   } else if (h->Instance == USART2) {
     __HAL_RCC_USART2_CLK_ENABLE(); __HAL_RCC_GPIOA_CLK_ENABLE();
     io.Pin = BT_TX_Pin | BT_RX_Pin; io.Alternate = GPIO_AF7_USART2;

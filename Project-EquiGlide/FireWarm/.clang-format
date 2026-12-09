@@ -26,7 +26,7 @@ SpacesInLineCommentPrefix:
   Maximum: -1
 AlignTrailingComments: true
 SpacesBeforeTrailingComments: 2
-ReflowComments: false
+ReflowComments: true
 
 # 保护 CubeMX 头文件顺序与 USER CODE 区块
 SortIncludes: false
@@ -36,6 +36,8 @@ IncludeBlocks: Preserve
 AlignAfterOpenBracket: Align
 AlignConsecutiveAssignments: false
 AlignConsecutiveDeclarations: false
+# #define 宏名成列对齐，取值起点再成一列
+AlignConsecutiveMacros: Consecutive
 AlignEscapedNewlines: Left
 AlignOperands: true
 AllowAllArgumentsOnNextLine: true
