@@ -35,7 +35,13 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
-#include "motor_test.h"
+#include "command_router.h"
+#include "command_rx.h"
+#include "encoder.h"
+#include "motor.h"
+#include "motor_control.h"
+#include "pid_protocol.h"
+#include "studio_telemetry.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -45,6 +51,9 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+
+/* 每次轮询最多消费的字节数；帧状态跨轮保留，预算不会截断合法 v2 帧。 */
+#define COMMAND_POLL_BUDGET 64U
 
 /* USER CODE END PD */
 
@@ -67,6 +76,73 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+/* USART1 中断只收字节；主循环统一分流：ASCII 行命令或 ver=2 二进制帧。
+   两者共用一条字节流，由 PidProtocol_Feed 做结构性隔离。 */
+static uint8_t command_rx_byte;
+static volatile bool command_rx_fault;
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart != &huart1 || huart->ErrorCode != HAL_UART_ERROR_NONE)
+    {
+        return;
+    }
+    if (!CommandRx_Push(command_rx_byte))
+    {
+        command_rx_fault = true;
+    }
+    if (HAL_UART_Receive_IT(huart, &command_rx_byte, 1U) != HAL_OK)
+    {
+        command_rx_fault = true;
+    }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart == &huart1)
+    {
+        command_rx_fault = true;
+    }
+}
+
+static void PollCommands(void)
+{
+    if (command_rx_fault)
+    {
+        /* 串口错误或环形缓冲溢出：丢弃缓冲、重新挂接收，并停车。 */
+        __disable_irq();
+        CommandRx_Flush();
+        command_rx_fault = false;
+        if (huart1.RxState == HAL_UART_STATE_READY)
+        {
+            __HAL_UART_CLEAR_OREFLAG(&huart1);
+            if (HAL_UART_Receive_IT(&huart1, &command_rx_byte, 1U) != HAL_OK)
+            {
+                command_rx_fault = true;
+            }
+        }
+        __enable_irq();
+        CommandRouter_ResetLine();
+        PidProtocol_LostRxReset();
+        MotorControl_Abort();
+        return;
+    }
+
+    for (unsigned int i = 0U; i < COMMAND_POLL_BUDGET; ++i)
+    {
+        uint8_t byte;
+        if (!CommandRx_Pop(&byte))
+        {
+            break;
+        }
+        CommandRouter_Feed(byte);
+    }
+    if (PidProtocol_TakeLineReset())
+    {
+        CommandRouter_ResetLine();
+    }
+}
 
 /* USER CODE END 0 */
 
@@ -110,26 +186,23 @@ int main(void)
     MX_USART2_UART_Init();
     /* USER CODE BEGIN 2 */
 
-    // 左电机
-    if (HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL) != HAL_OK)
+    /* STBY 先拉低，任何初始化失败都不让桥臂带电。 */
+    HAL_GPIO_WritePin(MOTOR_STBY_GPIO_Port, MOTOR_STBY_Pin, GPIO_PIN_RESET);
+    Motor_Init();
+    if (Encoder_Init() != HAL_OK)
     {
         Error_Handler();
     }
+    MotorControl_Init();
 
-    // 右电机
-    if (HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL) != HAL_OK)
+    CommandRx_Init();
+    PidProtocol_Init();
+    CommandRouter_Init();
+    StudioTelemetry_Init();
+    if (HAL_UART_Receive_IT(&huart1, &command_rx_byte, 1U) != HAL_OK)
     {
         Error_Handler();
     }
-
-    // 记录初始读数
-    uint32_t prevL = __HAL_TIM_GET_COUNTER(&htim2);
-    uint16_t prevR = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
-
-    // 初始化时间点
-    uint32_t prevMs = HAL_GetTick();
-
-    MotorTest_Init();
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -139,30 +212,11 @@ int main(void)
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-        HAL_Delay(200);
-
-        uint32_t nowMs = HAL_GetTick();
-        uint32_t nowL = __HAL_TIM_GET_COUNTER(&htim2);
-        uint16_t nowR = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
-        uint32_t dtMs = nowMs - prevMs;
-
-        int32_t dL = (int32_t)(nowL - prevL);
-        int16_t dR = (int16_t)(uint16_t)(nowR - prevR);
-        prevL = nowL;
-        prevR = nowR;
-        prevMs = nowMs;
-
-        float rpmL = -(float)dL * 60000.0f / (1070.0f * dtMs);
-        float rpmR = (float)dR * 60000.0f / (1070.0f * dtMs);
-
-        char msg[64];
-        int len = snprintf(msg, sizeof(msg), "L_x10=%ld R_x10=%ld\r\n", (long)(rpmL * 10.0f), (long)(rpmR * 10.0f));
-        if (len > 0 && len < (int)sizeof(msg))
-        {
-            HAL_UART_Transmit(&huart1, (uint8_t *)msg, (uint16_t)len, 100);
-        }
-
-        MotorTest_Poll();
+        PollCommands();
+        (void)MotorControl_Poll();
+        /* 控制边界之后：补发 SET ACK、检查租约超时、冲刷 v2 响应队列。 */
+        PidProtocol_Poll();
+        StudioTelemetry_Poll();
     }
     /* USER CODE END 3 */
 }
