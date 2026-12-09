@@ -337,7 +337,7 @@ int main(void)
     CHECK(CommandLine_Feed('\n'), "printable run still completes a line");
     CHECK(strcmp(CommandLine_Text(), "rpm") == 0, "line text preserved");
 
-    /* 9. 遥测帧长与 CRC。 */
+    /* 9. 遥测帧长与 CRC：没有 IMU 样本时批次里只有 PID。 */
     ResetTx();
     fake_rpm = 42.0f;
     fake_rpm_valid = true;
@@ -346,15 +346,67 @@ int main(void)
     StudioTelemetry_Init();
     fake_tick += 40;
     StudioTelemetry_Poll();
-    CHECK(tx_length > 0U, "telemetry produced frames");
-    if (tx_length > 0U)
+    CHECK(tx_length >= 46U, "telemetry produced frames");
+    if (tx_length >= 46U)
     {
-        uint8_t type = tx_buffer[3];
-        uint32_t plen = ReadLE(tx_buffer + 4, 2U);
+        const uint8_t type = tx_buffer[3];
+        const uint32_t plen = ReadLE(tx_buffer + 4, 2U);
         CHECK(tx_buffer[2] == 0x01U, "telemetry uses ver 1");
-        CHECK(type == 2U || type == 4U, "PID or system frame first");
+        CHECK(type == 2U, "PID frame leads when no IMU sample");
+        CHECK(plen + 16U == 46U, "PID frame is 46 bytes");
         CHECK(Crc16(tx_buffer + 2, 12U + plen) == ReadLE(tx_buffer + 14U + plen, 2U),
               "telemetry CRC");
+    }
+
+    /* 10. IMU 样本进入同一批，且排在 PID 之前。 */
+    ResetTx();
+    const float quat[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+    const float accel[3] = {0.0f, 0.0f, 1.0f};
+    const float gyro[3] = {1.0f, 2.0f, 3.0f};
+    StudioTelemetry_SetImu(quat, accel, gyro, STUDIO_IMU_FLAG_ATTITUDE | STUDIO_IMU_FLAG_ACCEL | STUDIO_IMU_FLAG_GYRO, 123456U);
+    StudioTelemetry_SetImuStatus(100U, 0U);
+    fake_tick += 40;
+    StudioTelemetry_Poll();
+    CHECK(tx_length >= 57U + 46U, "batch carries IMU + PID");
+    if (tx_length >= 57U + 46U)
+    {
+        CHECK(tx_buffer[3] == 1U, "IMU frame first in batch");
+        CHECK(ReadLE(tx_buffer + 4, 2U) + 16U == 57U, "IMU frame is 57 bytes");
+        CHECK(tx_buffer[14] == 0x07U, "IMU flags carry attitude/accel/gyro");
+        CHECK(ReadLE(tx_buffer + 10, 4U) == 123456U, "IMU timestamp is the sample time");
+        CHECK(ReadFloat(tx_buffer + 43) == 1.0f, "accel Z written at offset 43");
+        CHECK(ReadFloat(tx_buffer + 51) == 3.0f, "gyro Z written at offset 51");
+        const uint8_t *pid = tx_buffer + 57U;
+        CHECK(pid[3] == 2U, "PID follows IMU");
+        CHECK(Crc16(pid + 2, 42U) == ReadLE(pid + 44, 2U), "PID CRC after IMU");
+    }
+
+    /* 11. 系统帧带 IMU 采样率与状态码，与数据帧同批出现时排在最后。 */
+    ResetTx();
+    fake_tick += 200U;
+    StudioTelemetry_Poll();
+    const uint8_t *system = NULL;
+    for (unsigned int offset = 0U; offset + 16U <= tx_length;)
+    {
+        const uint8_t *f = tx_buffer + offset;
+        const unsigned int flen = 16U + ReadLE(f + 4, 2U);
+        if (flen > tx_length - offset)
+        {
+            break;
+        }
+        if (f[3] == 4U)
+        {
+            system = f;
+        }
+        offset += flen;
+    }
+    CHECK(system != NULL, "batch contains a system frame");
+    if (system != NULL)
+    {
+        CHECK(ReadLE(system + 18, 2U) == 100U, "system frame carries IMU rate");
+        CHECK(ReadLE(system + 20, 2U) == STUDIO_TELEMETRY_HZ, "system frame carries PID rate");
+        CHECK((ReadLE(system + 22, 4U) & 0xFFU) == 1U, "system flags keep single-motor bit");
+        CHECK(Crc16(system + 2, 24U) == ReadLE(system + 26, 2U), "system CRC");
     }
 
     if (failures == 0)

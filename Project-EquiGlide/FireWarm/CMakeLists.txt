@@ -55,6 +55,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/command_router.c
     Core/Src/pid_protocol.c
     Core/Src/studio_telemetry.c
+    Core/Src/attitude.c
+    Core/Src/mpu6050.c
 )
 
 # Add include paths
