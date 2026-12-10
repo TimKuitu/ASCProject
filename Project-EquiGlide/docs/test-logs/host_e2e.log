@@ -1,0 +1,49 @@
+D:/Lenovo/Documents/01_Code/04_AIproject/SmartCar Studio/01_source-code/develop-worktree/smartcar/sutp/descriptor.cpp: In function 'smartcar::sutp::DeviceDescriptor smartcar::sutp::parse_descriptor(std::string_view)':
+D:/Lenovo/Documents/01_Code/04_AIproject/SmartCar Studio/01_source-code/develop-worktree/smartcar/sutp/descriptor.cpp:280:17: warning: possibly dangling reference to a temporary [-Wdangling-reference]
+  280 |     const auto& device = require_type(root, "device", "$", Json::Type::Object);
+      |                 ^~~~~~
+D:/Lenovo/Documents/01_Code/04_AIproject/SmartCar Studio/01_source-code/develop-worktree/smartcar/sutp/descriptor.cpp:280:55: note: 'const std::string' {aka 'const std::__cxx11::basic_string<char>'} temporary created here
+  280 |     const auto& device = require_type(root, "device", "$", Json::Type::Object);
+      |                                                       ^~~
+D:/Lenovo/Documents/01_Code/04_AIproject/SmartCar Studio/01_source-code/develop-worktree/smartcar/sutp/descriptor.cpp:316:17: warning: possibly dangling reference to a temporary [-Wdangling-reference]
+  316 |     const auto& capabilities = require_type(root, "capabilities", "$", Json::Type::Object);
+      |                 ^~~~~~~~~~~~
+D:/Lenovo/Documents/01_Code/04_AIproject/SmartCar Studio/01_source-code/develop-worktree/smartcar/sutp/descriptor.cpp:316:67: note: 'const std::string' {aka 'const std::__cxx11::basic_string<char>'} temporary created here
+  316 |     const auto& capabilities = require_type(root, "capabilities", "$", Json::Type::Object);
+      |                                                                   ^~~
+D:/Lenovo/Documents/01_Code/04_AIproject/SmartCar Studio/01_source-code/develop-worktree/smartcar/sutp/descriptor.cpp:350:17: warning: possibly dangling reference to a temporary [-Wdangling-reference]
+  350 |     const auto& schemas = require_type(root, "schemas", "$", Json::Type::Array);
+      |                 ^~~~~~~
+D:/Lenovo/Documents/01_Code/04_AIproject/SmartCar Studio/01_source-code/develop-worktree/smartcar/sutp/descriptor.cpp:350:57: note: 'const std::string' {aka 'const std::__cxx11::basic_string<char>'} temporary created here
+  350 |     const auto& schemas = require_type(root, "schemas", "$", Json::Type::Array);
+      |                                                         ^~~
+notice: SUTP 设备握手
+descriptor_accepts=1 rejects=0 notice=SUTP 设备握手
+channel: imu.Ax
+channel: imu.Ay
+channel: imu.Az
+channel: imu.Gx
+channel: imu.Gy
+channel: imu.Gz
+channel: imu.Pitch
+channel: imu.Qw
+channel: imu.Qx
+channel: imu.Qy
+channel: imu.Qz
+channel: imu.Rate
+channel: imu.Roll
+channel: imu.Yaw
+channel: motor.Left_Count
+channel: motor.Left_PWM
+channel: motor.Left_Speed
+channel: pid0.Actual
+channel: pid0.D
+channel: pid0.Error
+channel: pid0.I
+channel: pid0.Output
+channel: pid0.P
+channel: pid0.Target
+channel: system.Fault
+channel: system.State
+channel: system.Uptime
+22 checks, 0 failures, samples=120, data_frames=121

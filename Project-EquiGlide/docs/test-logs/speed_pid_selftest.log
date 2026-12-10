@@ -1,0 +1,2 @@
+default: peak=29.25 final=29.25 settle=3.80s
+speed_pid_selftest: all checks passed

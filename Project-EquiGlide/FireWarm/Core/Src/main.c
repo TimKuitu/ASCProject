@@ -29,16 +29,14 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "attitude.h"
-#include "command_router.h"
-#include "command_rx.h"
 #include "encoder.h"
 #include "motor.h"
 #include "motor_control.h"
 #include "mpu6050.h"
-#include "pid_protocol.h"
-#include "studio_telemetry.h"
+#include "speed_pid.h"
 
-#include <stdio.h>
+#include "sutp/sutp_hw.h"
+#include "sutp/sutp_telemetry.h"
 
 /* USER CODE END Includes */
 
@@ -54,9 +52,6 @@
 #define IMU_RETRY_PERIOD_MS   2000U
 #define IMU_READ_FAIL_LIMIT   10U
 #define IMU_CALIB_RETRY_LIMIT 3U
-
-/* 每次轮询最多消费的字节数；帧状态跨轮保留，预算不会截断合法 v2 帧。 */
-#define COMMAND_POLL_BUDGET 64U
 
 /* System 帧低字节的状态码，与上位机 System_Flags 解析一致 */
 #define IMU_STATE_OK          0U
@@ -136,90 +131,57 @@ static bool start_imu(float gy_bias[3], uint8_t *state, bool calibrate)
     return true;
 }
 
-/**
- * @brief  上电自检：把 I2C 读写结果以 ASCII 打到 USART1，便于用串口助手判断故障层。
- * @param  who WHO_AM_I 读回值。
- * @param  who_ok true 表示读取本身成功。
- */
-static void imu_diagnostic(uint8_t who, bool who_ok)
+/* ---- 遥测发布：把采样结果写进 SUTP 快照，帧由 SutpHw_Poll 按节奏发出 ---- */
+static void PublishImuStatus(uint16_t rate_hz, uint8_t status)
 {
-    char line[96];
-    const int n = snprintf(line, sizeof(line), "FireWarm boot: WHO=%d ID=0x%02X\r\n",
-                           who_ok ? 1 : 0, (unsigned)who);
-    if (n > 0 && n < (int)sizeof(line))
+    SutpTelemetryState *state = Sutp_Telemetry_State();
+    state->rate_hz = rate_hz;
+    state->system_state = status;
+}
+
+static void PublishImuSample(const float quat[4], const float accel[3], const float gyro[3],
+                             uint8_t flags, uint32_t sample_us)
+{
+    /* SUTP 第一版 DATA 帧不带 flags/时间戳，两者由 system 与 device_time 表达。 */
+    (void)flags;
+    (void)sample_us;
+    SutpTelemetryState *state = Sutp_Telemetry_State();
+    for (unsigned int i = 0U; i < 4U; ++i)
     {
-        (void)HAL_UART_Transmit(&huart1, (uint8_t *)line, (uint16_t)n, 100U);
+        state->quat[i] = quat[i];
+    }
+    for (unsigned int i = 0U; i < 3U; ++i)
+    {
+        state->accel[i] = accel[i];
+        state->gyro[i] = gyro[i];
     }
 }
 
-/* USART1 中断只收字节；主循环统一分流：ASCII 行命令或 ver=2 二进制帧。
-   两者共用一条字节流，由 PidProtocol_Feed 做结构性隔离。 */
-static uint8_t command_rx_byte;
-static volatile bool command_rx_fault;
-
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+/* 把控制模块的当前值写进 SUTP 快照；不读寄存器，也不改控制逻辑。 */
+static void PublishSutpSnapshot(void)
 {
-    if (huart != &huart1 || huart->ErrorCode != HAL_UART_ERROR_NONE)
-    {
-        return;
-    }
-    if (!CommandRx_Push(command_rx_byte))
-    {
-        command_rx_fault = true;
-    }
-    if (HAL_UART_Receive_IT(huart, &command_rx_byte, 1U) != HAL_OK)
-    {
-        command_rx_fault = true;
-    }
-}
+    SutpTelemetryState *state = Sutp_Telemetry_State();
 
-void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
-{
-    if (huart == &huart1)
-    {
-        command_rx_fault = true;
-    }
-}
+    SpeedPID_Sample pid = {.target = MotorControl_GetActiveTarget(),
+                           .actual = MotorControl_GetMeasuredRPM()};
+    const bool pid_valid = SpeedPID_GetSample(&pid);
+    state->pid_target = pid.target;
+    state->pid_actual = pid.actual;
+    state->pid_error = pid.error;
+    state->pid_p = pid.p;
+    state->pid_i = pid.i;
+    state->pid_d = pid.d;
+    state->pid_output = pid.output;
+    (void)pid_valid; /* 第一版全覆盖掩码；有效性由 system.Fault 表达。 */
 
-/**
- * @brief  取空环形缓冲并处理串口故障，然后按预算分流本轮收到的字节。
- */
-static void PollCommands(void)
-{
-    if (command_rx_fault)
-    {
-        /* 串口错误或环形缓冲溢出：丢弃缓冲、重新挂接收，并停车。 */
-        __disable_irq();
-        CommandRx_Flush();
-        command_rx_fault = false;
-        if (huart1.RxState == HAL_UART_STATE_READY)
-        {
-            __HAL_UART_CLEAR_OREFLAG(&huart1);
-            if (HAL_UART_Receive_IT(&huart1, &command_rx_byte, 1U) != HAL_OK)
-            {
-                command_rx_fault = true;
-            }
-        }
-        __enable_irq();
-        CommandRouter_ResetLine();
-        PidProtocol_LostRxReset();
-        MotorControl_Abort();
-        return;
-    }
+    state->motor_speed_rpm = MotorControl_GetMeasuredRPM();
+    /* v1 已把 PWM 乘 10 转 permille；这里同样取百分比 ×10，不再二次换算。 */
+    state->motor_pwm_permille = (int16_t)(Motor_GetSpeed(MOTOR_LEFT) * 10);
+    state->motor_count = (int32_t)MotorControl_GetEncoderCount();
 
-    for (unsigned int i = 0U; i < COMMAND_POLL_BUDGET; ++i)
-    {
-        uint8_t byte;
-        if (!CommandRx_Pop(&byte))
-        {
-            break;
-        }
-        CommandRouter_Feed(byte);
-    }
-    if (PidProtocol_TakeLineReset())
-    {
-        CommandRouter_ResetLine();
-    }
+    state->uptime_ms = HAL_GetTick();
+    /* 按 02-字段映射表 §4：Fault = 电机保护动作 或 IMU 非正常状态。 */
+    state->fault = MotorControl_IsFaulted() || (state->system_state != 0U);
 }
 
 /* USER CODE END 0 */
@@ -274,15 +236,14 @@ int main(void)
     }
     MotorControl_Init();
 
-    CommandRx_Init();
-    PidProtocol_Init();
-    CommandRouter_Init();
-    StudioTelemetry_Init();
-
-    /* 先单独探一次总线，把结果写成 ASCII，便于区分 I2C 与串口两层故障 */
+    /* SUTP：先发 HELLO（≤100 ms），再做 1.4 s 的 IMU 阻塞初始化。
+       描述发完、且 Host 回 ACK 之后才允许出 DATA。 */
+    if (!SutpHw_Start(HAL_GetTick()))
+    {
+        Error_Handler();
+    }
     uint8_t who = 0U;
-    const bool who_ok = (IMU_ReadWhoAmI(&who) == HAL_OK);
-    imu_diagnostic(who, who_ok);
+    (void)IMU_ReadWhoAmI(&who);
 
     float gy_bias[3] = {0.0f, 0.0f, 0.0f};
     uint8_t imu_state = IMU_STATE_OK;
@@ -313,11 +274,6 @@ int main(void)
     float accel_g[3] = {0.0f, 0.0f, 0.0f};
     float gyro_dps[3] = {0.0f, 0.0f, 0.0f};
 
-    if (HAL_UART_Receive_IT(&huart1, &command_rx_byte, 1U) != HAL_OK)
-    {
-        Error_Handler();
-    }
-
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -327,8 +283,8 @@ int main(void)
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-        /* 1. 串口：命令与调参帧，先于控制拍处理。 */
-        PollCommands();
+        /* 1. SUTP：握手、描述、遥测与 TX 泵，先于控制拍处理。 */
+        SutpHw_Poll();
 
         /* 2. 电机速度环：20 ms 一个控制拍，内部自己有节拍判断。 */
         (void)MotorControl_Poll();
@@ -343,7 +299,7 @@ int main(void)
             imu_online = start_imu(gy_bias, &imu_state, false);
             Attitude_Reset(&attitude);
             sample_tick = now;
-            StudioTelemetry_SetImuStatus(0U, imu_state);
+            PublishImuStatus(0U, imu_state);
         }
         /* 上电标定失败时补标：等板子放稳后重试，成功即切回 OK */
         if (imu_online && imu_state == IMU_STATE_CALIBRATION && calib_attempts < IMU_CALIB_RETRY_LIMIT &&
@@ -357,7 +313,7 @@ int main(void)
                 Attitude_Reset(&attitude);
                 sample_tick = HAL_GetTick();
             }
-            StudioTelemetry_SetImuStatus(measured_hz, imu_state);
+            PublishImuStatus(measured_hz, imu_state);
         }
         if (imu_online && now - sample_tick >= IMU_SAMPLE_PERIOD_MS)
         {
@@ -379,12 +335,8 @@ int main(void)
                     /* 姿态与原始量交给遥测模块，由它与电机帧同批发出。 */
                     const float quat[4] = {
                             attitude.q.w, attitude.q.x, attitude.q.y, attitude.q.z};
-                    uint8_t flags = STUDIO_IMU_FLAG_ATTITUDE | STUDIO_IMU_FLAG_GYRO;
-                    if (attitude.accel_trusted)
-                    {
-                        flags |= STUDIO_IMU_FLAG_ACCEL;
-                    }
-                    StudioTelemetry_SetImu(quat, accel_g, gyro_dps, flags, sample_us);
+                    const uint8_t flags = 0U;
+                    PublishImuSample(quat, accel_g, gyro_dps, flags, sample_us);
                 }
             }
             else
@@ -418,13 +370,14 @@ int main(void)
             imu_state = IMU_STATE_NO_SAMPLE;
         }
         const bool fresh = imu_online && attitude.ready && now - attitude.last_tick <= IMU_FRESH_LIMIT_MS;
-        StudioTelemetry_SetImuStatus(fresh ? measured_hz : 0U, imu_state);
+        PublishImuStatus(fresh ? measured_hz : 0U, imu_state);
 
-        /* 5. 协议补发 ACK / 检查租约超时，再冲刷 v2 响应队列。 */
-        PidProtocol_Poll();
-
-        /* 6. 遥测：IMU + PID + 电机 + 系统帧，全部由这里统一发送。 */
-        StudioTelemetry_Poll();
+        /* 5. SUTP：写入四个 Schema 的快照；帧由 SutpHw_Poll 按节奏发出。 */
+        PublishSutpSnapshot();
+        SutpTelemetryState *sutp_state = Sutp_Telemetry_State();
+        sutp_state->roll_deg = attitude.roll_deg;
+        sutp_state->pitch_deg = attitude.pitch_deg;
+        sutp_state->yaw_deg = attitude.yaw_deg;
     }
 
     /* USER CODE END 3 */

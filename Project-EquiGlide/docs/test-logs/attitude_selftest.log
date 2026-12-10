@@ -1,0 +1,19 @@
+ok   level                        got    0.000  want    0.000
+ok   level                        got    0.000  want    0.000
+ok   roll +30                     got   29.847  want   30.000
+ok   roll +30                     got    0.000  want    0.000
+ok   roll -25                     got  -25.145  want  -25.000
+ok   roll -25                     got    0.000  want    0.000
+ok   pitch +20                    got    0.000  want    0.000
+ok   pitch +20                    got   20.158  want   20.000
+ok   pitch -15                    got    0.000  want    0.000
+ok   pitch -15                    got  -14.834  want  -15.000
+ok   roll+pitch                   got   15.134  want   15.000
+ok   roll+pitch                   got   10.085  want   10.000
+ok   tilt 45                      got  -35.139  want  -35.000
+ok   tilt 45                      got   30.032  want   30.000
+ok   yaw rate 90                  got  179.096  want  180.000
+ok   roll rate 30                 got   60.187  want   60.000
+ok   pitch rate 20                got   40.183  want   40.000
+
+all passed

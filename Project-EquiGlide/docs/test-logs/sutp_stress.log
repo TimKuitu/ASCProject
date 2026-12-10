@@ -1,0 +1,8 @@
+SUTP stress (60 s, 1 ms main loop)
+frames=4552 samples: imu=1495 pid0=1495 motor=1495 system=60
+frame_seq_gaps=0 duplicates=0 sample_gaps(imu/pid/motor/system)=0/0/0/0
+tx_dropped=0 rx_overflow=0 bad_crc=0
+bytes=276726 bandwidth=4612 B/s (40.0% of 115200 8N1)
+first_hello=0 ms, ack_at=20 ms, first_data=226 ms
+frame types: 0x01=1 0x02=4 0x03=1 0x10=1 0x20=4545
+PASS

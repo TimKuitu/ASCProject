@@ -46,17 +46,20 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     Core/Src/motor.c
-    Core/Src/port_hw.c
     Core/Src/encoder.c
     Core/Src/speed_pid.c
     Core/Src/motor_control.c
-    Core/Src/command_rx.c
-    Core/Src/command_line.c
-    Core/Src/command_router.c
-    Core/Src/pid_protocol.c
-    Core/Src/studio_telemetry.c
     Core/Src/attitude.c
     Core/Src/mpu6050.c
+
+    # SUTP v1 是固件唯一协议，不再提供 v1/v2 构建分支。
+    Core/Src/sutp/sutp_crc.c
+    Core/Src/sutp/sutp_frame.c
+    Core/Src/sutp/sutp_descriptor.c
+    Core/Src/sutp/sutp_uart.c
+    Core/Src/sutp/sutp_telemetry.c
+    Core/Src/sutp/sutp_device.c
+    Core/Src/sutp/sutp_hw.c
 )
 
 # Add include paths

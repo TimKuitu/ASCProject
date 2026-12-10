@@ -33,6 +33,8 @@ Release/
 *.exe
 compile_commands.json
 
+# 产物与文档不放在固件目录内：交付件在 ../docs/artifacts，测试日志在 ../docs/test-logs
+
 # ---- CMake 本机缓存（CMakePresets.json 是工程定义，保留）----
 CMakeCache.txt
 CMakeFiles/

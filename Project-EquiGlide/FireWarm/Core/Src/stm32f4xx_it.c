@@ -213,7 +213,22 @@ void TIM1_UP_TIM10_IRQHandler(void)
 
 void USART1_IRQHandler(void)
 {
+  /* SUTP：HAL 在 IDLE 分支里通过 HAL_UARTEx_RxEventCallback 上报位置，
+     DMA 循环模式不会因为 IDLE 终止接收，因此这里无需手工重挂。 */
   HAL_UART_IRQHandler(&huart1);
+}
+
+extern DMA_HandleTypeDef hdma_usart1_rx;
+extern DMA_HandleTypeDef hdma_usart1_tx;
+
+void DMA2_Stream5_IRQHandler(void)
+{
+  HAL_DMA_IRQHandler(&hdma_usart1_rx);
+}
+
+void DMA2_Stream7_IRQHandler(void)
+{
+  HAL_DMA_IRQHandler(&hdma_usart1_tx);
 }
 
 /* USER CODE BEGIN 1 */

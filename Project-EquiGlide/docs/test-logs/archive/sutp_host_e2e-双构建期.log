@@ -1,0 +1,30 @@
+notice: SUTP 设备握手
+descriptor_accepts=1 rejects=0 notice=SUTP 设备握手
+channel: imu.Ax
+channel: imu.Ay
+channel: imu.Az
+channel: imu.Gx
+channel: imu.Gy
+channel: imu.Gz
+channel: imu.Pitch
+channel: imu.Qw
+channel: imu.Qx
+channel: imu.Qy
+channel: imu.Qz
+channel: imu.Rate
+channel: imu.Roll
+channel: imu.Yaw
+channel: motor.Left_Count
+channel: motor.Left_PWM
+channel: motor.Left_Speed
+channel: pid0.Actual
+channel: pid0.D
+channel: pid0.Error
+channel: pid0.I
+channel: pid0.Output
+channel: pid0.P
+channel: pid0.Target
+channel: system.Fault
+channel: system.State
+channel: system.Uptime
+15 checks, 0 failures, samples=120, data_frames=121
